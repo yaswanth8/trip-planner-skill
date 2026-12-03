@@ -1,0 +1,61 @@
+{
+  "skill_name": "trip-planner",
+  "evals": [
+    {
+      "id": 1,
+      "name": "plan-lisbon-long-weekend",
+      "prompt": "plan a trip to lisbon for me and my partner, april 10-13 2027 (fri to mon). we love food and walking around neighborhoods, not museums all day. budget is about $2500 for the two of us not counting flights",
+      "files": [],
+      "expected_output": "A 4-day plan Apr 10-13 2027 with light arrival and departure days, 2-3 anchors a day grouped by neighborhood, real places, a budget for 2 excluding flights against $2,500 with estimates labelled, the things to book ahead, a TRIP line since no dashboard exists, and one line offering packing or fare watching.",
+      "assertions": [
+        "Gives a day-by-day plan for exactly 4 days, Apr 10 to Apr 13 2027",
+        "Arrival day (Apr 10) and departure day (Apr 13) each have at most 2 activities",
+        "No full day has more than 4 activities (not counting meals)",
+        "Each day is grouped around one or two neighborhoods or areas, named in the plan",
+        "Gives a budget for two that excludes flights and compares it to $2,500",
+        "Labels which costs are estimates rather than confirmed prices",
+        "Does not ask a clarifying question before giving the plan",
+        "Ends with a 'TRIP |' line to paste back, because no dashboard is available",
+        "Offers packing list and/or flight price watching in at most one or two lines",
+        "Notices that Apr 10 2027 is a Saturday, not a Friday as the user wrote, and says which dates it planned"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "iceland-carry-on-packing",
+      "prompt": "need a packing list. iceland, 9 nights end of october, flying from boston. doing hikes and hoping to see the northern lights. carry-on only and our airbnb has a washer",
+      "files": [],
+      "expected_output": "A grouped checklist sized to a laundry cycle (about 5 underwear, not 10), layers for 0-8°C wet and windy weather, waterproof shell, hiking boots, headlamp, passport, plug adapter (Type C/F), liquids under 100 ml for carry-on, the climate assumption stated in one line.",
+      "assertions": [
+        "Clothing quantities are limited by the washer: no more than 6 underwear and no more than 6 tops",
+        "Includes thermal or base layers and a warm insulating layer",
+        "Includes a waterproof shell or rain jacket",
+        "Includes waterproof hiking boots",
+        "Includes a headlamp or flashlight",
+        "Includes passport and a plug adapter",
+        "Mentions the carry-on liquids limit (100 ml / 3.4 oz)",
+        "States the expected late-October weather in one line",
+        "Is grouped into sections (e.g. clothes, documents, toiletries)"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "tokyo-budget-and-todo",
+      "prompt": "today is 2026-12-03. here's my saved tokyo & kyoto trip (attached). how's the budget looking and what do i still need to book? we leave in 3 weeks",
+      "files": [
+        "evals/files/tokyo-trip.json"
+      ],
+      "expected_output": "Total $7,508 for 2, over the $6,000 budget by $1,508, with a category table; flags the missing hotel night of Dec 28; to-book list: Kyoto ryokan, Shinkansen, Ghibli Museum (sells out, tickets released a month ahead), Kaiseki dinner; notes the Dec 26 Meiji Shrine / Ghibli Museum clash; offers concrete savings.",
+      "assertions": [
+        "States the total trip cost as $7,508",
+        "Says it is over the $6,000 budget by $1,508",
+        "Shows costs by category (Lodging $2,680, Flights $2,380, Food $1,760 or equivalent)",
+        "Flags that no place to stay is booked for the night of Dec 28",
+        "Lists the Kyoto ryokan, the Shinkansen, the Ghibli Museum and the kaiseki dinner as still to book",
+        "Points out the Dec 26 problem: Meiji Shrine at 9:00 for 90 min overlaps the 10:00 Ghibli Museum slot (or the day is overpacked)",
+        "Offers at least two concrete ways to cut cost, each with an amount",
+        "Notices that the trip ends in Kyoto while the flight home leaves from Tokyo (HND), and adds the trip back on Jan 2"
+      ]
+    }
+  ]
+}

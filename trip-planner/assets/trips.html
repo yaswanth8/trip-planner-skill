@@ -1,0 +1,358 @@
+<title>Trips</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<style>
+/* Layout: a travel folio. Trip header with countdown and four numbers, what's left to do, the days, then money, bookings, packing and fares. */
+:root {
+  --bg: #f5f1ea; --surface: #fffdf9; --fg: #1f2421; --muted: #667069; --line: #e2dccf; --track: #ebe5d8;
+  --accent: #0f6b62; --accent-soft: #dcefeb; --warn: #b4441c; --warn-soft: #fbe6dc; --good: #2b7a3d; --good-soft: #e1f1e3;
+  --c0: #0f6b62; --c1: #3d5fa8; --c2: #b4441c; --c3: #8a5a9e; --c4: #a07a12; --c5: #5f6b66;
+  --serif: "DM Serif Display", Georgia, serif; --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --surface: #1a1f1c; --fg: #e9ece8; --muted: #9aa49e; --line: #2d3430; --track: #262d29;
+  --accent: #5fc9b9; --accent-soft: #17302c; --warn: #f2916a; --warn-soft: #3a2117; --good: #7fd18e; --good-soft: #17301c;
+  --c0: #5fc9b9; --c1: #8fa9ec; --c2: #f2916a; --c3: #c9a0de; --c4: #dcbb5c; --c5: #a3aea8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a1f1c; --fg: #e9ece8; --muted: #9aa49e; --line: #2d3430; --track: #262d29;
+  --accent: #5fc9b9; --accent-soft: #17302c; --warn: #f2916a; --warn-soft: #3a2117; --good: #7fd18e; --good-soft: #17301c;
+  --c0: #5fc9b9; --c1: #8fa9ec; --c2: #f2916a; --c3: #c9a0de; --c4: #dcbb5c; --c5: #a3aea8; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)) }
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 28px }
+h1 { font-family: var(--serif); font-weight: 400; font-size: 2.4rem; line-height: 1.1; margin: 0; overflow-wrap: anywhere }
+h2 { font-size: 0.76rem; margin: 0; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 700 }
+section { display: grid; gap: 12px; min-width: 0 }
+.top { display: grid; gap: 10px }
+.picker { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: inherit; font-size: 0.82rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 4px 12px; border-radius: 99px; cursor: pointer }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600 }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--muted) }
+.badge { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent) }
+.badge.soon { background: var(--warn-soft); color: var(--warn) }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0 }
+.stat .k { font-size: 0.78rem; color: var(--muted); font-weight: 600 }
+.stat .v { font-family: var(--serif); font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums }
+.stat .s { font-size: 0.82rem; color: var(--muted) }
+.stat .s.bad { color: var(--warn); font-weight: 600 }
+.bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; position: relative }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 99px }
+.bar i.paid { background: var(--accent); opacity: 1 }
+.bar i.all { opacity: 0.35 }
+.bar.over i { background: var(--warn) }
+.todo { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 12px; padding: 14px 16px }
+.todo ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px }
+.todo li.w { color: var(--warn) }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset }
+.day.past { opacity: 0.7 }
+.dh { display: flex; justify-content: space-between; gap: 8px; align-items: baseline }
+.dn { font-family: var(--serif); font-size: 1.25rem; line-height: 1.15 }
+.dd { font-size: 0.78rem; color: var(--muted); white-space: nowrap }
+.dt { font-weight: 600; overflow-wrap: anywhere }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.it { display: grid; grid-template-columns: 3.4em 1fr auto; gap: 8px; align-items: start; font-size: 0.9rem }
+.it .tm { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.82rem; padding-top: 1px }
+.it .w { min-width: 0; overflow-wrap: anywhere }
+.it .w small { display: block; color: var(--muted); font-size: 0.78rem }
+.it .w a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px }
+.k-food .w::before, .k-transit .w::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--c4) }
+.k-transit .w::before { background: var(--c1) }
+.bk { display: flex; align-items: center; gap: 4px; font-size: 0.74rem; color: var(--muted); cursor: pointer; white-space: nowrap }
+.bk.need { color: var(--warn); font-weight: 600 }
+.bk.done { color: var(--good) }
+.bk input { accent-color: var(--good); margin: 0; width: 15px; height: 15px; cursor: pointer }
+.empty-day { color: var(--muted); font-style: italic; font-size: 0.88rem }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0 }
+.cat { display: grid; grid-template-columns: 8.5em 1fr auto; gap: 10px; align-items: center; font-size: 0.9rem }
+.cat .n { overflow-wrap: anywhere }
+.cat .a { font-variant-numeric: tabular-nums; text-align: right; min-width: 5.5em }
+.cat .bar { height: 10px }
+.legend { font-size: 0.78rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); margin-right: 5px; vertical-align: -1px }
+.legend span.est::before { opacity: 0.35 }
+.rows { list-style: none; margin: 0; padding: 0; display: grid }
+.row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.9rem }
+.row:first-child { border-top: 0 }
+.row .w { min-width: 0; overflow-wrap: anywhere }
+.row .w small { display: block; color: var(--muted); font-size: 0.78rem }
+.row .a { font-variant-numeric: tabular-nums }
+.pack { columns: 2 260px; column-gap: 28px }
+.pg { break-inside: avoid; margin-bottom: 14px }
+.pg h3 { font-size: 0.82rem; margin: 0 0 4px; font-weight: 700 }
+.pi { display: flex; gap: 8px; align-items: start; padding: 3px 0; font-size: 0.9rem; cursor: pointer }
+.pi input { accent-color: var(--accent); margin: 2px 0 0; width: 16px; height: 16px; flex: none; cursor: pointer }
+.pi.on span { color: var(--muted); text-decoration: line-through }
+.addp { display: flex; gap: 6px; flex-wrap: wrap }
+.addp input { flex: 1 1 180px }
+input[type=text] { font: inherit; font-size: 0.88rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 6px 10px; min-width: 0 }
+button { font: inherit; font-size: 0.85rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); padding: 6px 14px; cursor: pointer; font-weight: 600 }
+button:disabled { opacity: 0.45; cursor: default }
+button:focus-visible, input:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.fare { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+.fare:first-child { border-top: 0 }
+.fare .w { min-width: 0; overflow-wrap: anywhere; font-weight: 600 }
+.fare a, .row a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line) }
+.fare .w small { display: block; font-weight: 400; color: var(--muted); font-size: 0.78rem }
+.fare .p { font-family: var(--serif); font-size: 1.3rem; text-align: right; font-variant-numeric: tabular-nums }
+.fare .p small { display: block; font-family: var(--sans); font-size: 0.75rem; color: var(--muted) }
+.fare .p small.low { color: var(--good); font-weight: 600 }
+.fare svg { grid-column: 1 / -1; width: 100%; height: 36px }
+.note { padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); border: 1px solid var(--line) }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 36px 20px; text-align: center; color: var(--muted) }
+.empty code { background: var(--surface); padding: 2px 6px; border-radius: 4px; color: var(--fg) }
+.muted { color: var(--muted); font-size: 0.88rem }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem }
+@media (max-width: 560px) { h1 { font-size: 1.9rem } .cat { grid-template-columns: 6.5em 1fr auto } .two { grid-template-columns: 1fr } }
+</style>
+
+<main>
+  <header class="top">
+    <nav class="picker" id="picker" aria-label="Trips" hidden></nav>
+    <h1 id="title">Trips</h1>
+    <div class="meta" id="meta"><span>Your trips, planned with Claude. Tick bookings and packing here; Claude sees them.</span></div>
+  </header>
+
+  <div class="note" id="status" hidden></div>
+
+  <div class="empty" id="empty" hidden>
+    <p><strong>No trips yet.</strong></p>
+    <p>Tell Claude where you're going, for example <code>plan 4 days in Lisbon in April for two, about $2,500</code></p>
+  </div>
+
+  <div id="trip" hidden style="display:grid;gap:28px">
+    <div class="stats" id="stats"></div>
+    <div class="todo" id="todo" hidden><h2>Still to do</h2><ul id="todo-list"></ul></div>
+    <section aria-labelledby="h-days"><h2 id="h-days">Day by day</h2><div class="days" id="days"></div></section>
+    <div class="two">
+      <section aria-labelledby="h-budget"><h2 id="h-budget">Budget</h2><div class="panel" id="budget"></div></section>
+      <section aria-labelledby="h-book"><h2 id="h-book">Stays and transport</h2><div class="panel"><ul class="rows" id="bookings"></ul></div></section>
+    </div>
+    <section aria-labelledby="h-fares" id="fares-sec" hidden><h2 id="h-fares">Fares and rates</h2><div class="panel" id="fares"></div></section>
+    <section aria-labelledby="h-pack"><h2 id="h-pack">Packing</h2>
+      <div class="panel">
+        <div class="pack" id="pack"></div>
+        <form class="addp" id="addp"><input type="text" id="p-new" aria-label="Add a packing item" placeholder="Add an item, e.g. hiking poles" maxlength="80"><button type="submit">Add</button></form>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+  const toast = (m) => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400) };
+  const status = (m) => { $('status').textContent = m || ''; $('status').hidden = !m };
+  const CATS = ['Flights', 'Lodging', 'Food', 'Getting around', 'Activities', 'Other'];
+  const ALIAS = { 'local transport': 'Getting around', transport: 'Getting around', transit: 'Getting around', hotel: 'Lodging', hotels: 'Lodging', stay: 'Lodging', flight: 'Flights', dining: 'Food', meals: 'Food', tours: 'Activities', sightseeing: 'Activities' };
+  const ORDER = ['Documents & money', 'Clothes', 'Shoes', 'Toiletries', 'Health', 'Tech', 'Gear', 'Kids', 'Carry-on'];
+  const parse = (s) => { const [y, m, d] = String(s || '').slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1) };
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayS = () => ymd(new Date());
+  const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+  const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null } catch { return null } };
+  let trips = [], sel = null, db = null, canWrite = true, loaded = false;
+  try { sel = localStorage.getItem('trips.sel') } catch {}
+
+  const fmt = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'USD', maximumFractionDigits: Math.abs(n) >= 1000 || n === Math.round(n) ? 0 : 2 }).format(n) } catch { return `${Math.round(n)} ${cur || ''}` } };
+  const dateFmt = (s, o) => parse(s).toLocaleDateString(undefined, o || { month: 'short', day: 'numeric' });
+
+  function budgetOf(t) {
+    const trav = Number(t.travelers) || 1;
+    const rows = Object.fromEntries(CATS.map(c => [c, { total: 0, paid: 0 }]));
+    const add = (c, a, p) => { c = rows[c] ? c : (ALIAS[String(c || '').toLowerCase()] || 'Other'); rows[c].total += a; if (p) rows[c].paid += a };
+    (t.transport || []).forEach(x => add((x.kind || 'flight') === 'flight' ? 'Flights' : 'Getting around', +x.cost || 0, !!x.booked));
+    (t.stays || []).forEach(x => add('Lodging', +x.cost || 0, !!x.booked));
+    (t.days || []).forEach(d => (d.items || []).forEach(it => { const c = (+it.cost || 0) * trav; if (c) add(it.category || (it.kind === 'food' ? 'Food' : 'Activities'), c, !!it.booked) }));
+    (t.costs || []).forEach(x => add(x.category || 'Other', (+x.amount || 0) * (x.perPerson ? trav : 1), x.status === 'paid'));
+    const total = CATS.reduce((s, c) => s + rows[c].total, 0), paid = CATS.reduce((s, c) => s + rows[c].paid, 0);
+    return { rows, total, paid, trav };
+  }
+
+  function todos(t) {
+    const out = [], warn = [];
+    (t.days || []).forEach(d => (d.items || []).forEach(it => { if (it.needsBooking && !it.booked) out.push(`Book ${it.what} (${dateFmt(d.date)})`) }));
+    (t.stays || []).forEach(s => { if (!s.booked) out.push(`Book ${s.name || 'a place to stay'} (${dateFmt(s.checkin)}–${dateFmt(s.checkout)})`) });
+    (t.transport || []).forEach(x => { if (!x.booked) out.push(`Book ${x.label || x.kind}`) });
+    const covered = new Set();
+    (t.stays || []).forEach(s => { if (!s.checkin || !s.checkout) return; for (let d = parse(s.checkin); d < parse(s.checkout); d.setDate(d.getDate() + 1)) covered.add(ymd(d)) });
+    if (t.start && t.end) for (let d = parse(t.start); d < parse(t.end); d.setDate(d.getDate() + 1)) { if (!covered.has(ymd(d))) warn.push(`No place to stay the night of ${dateFmt(ymd(d))}`) }
+    return { out, warn };
+  }
+
+  async function save(patch, msg) {
+    if (!db || !canWrite) return;
+    try { await db.doc('trips/' + sel).update({ ...patch, updated: new Date().toISOString() }); if (msg) toast(msg) } catch { toast('Could not save. Try again.') }
+  }
+
+  function renderPicker() {
+    const p = $('picker'); p.replaceChildren();
+    p.hidden = trips.length < 2;
+    trips.forEach(t => { const b = el('button', 'chip', t.name || t.destination || t.id); b.setAttribute('aria-pressed', String(t.id === sel)); b.onclick = () => { sel = t.id; try { localStorage.setItem('trips.sel', sel) } catch {} render() }; p.append(b) });
+  }
+
+  function render() {
+    const has = trips.length > 0;
+    $('empty').hidden = has || !loaded; $('trip').hidden = !has;
+    if (!has) { $('title').textContent = 'Trips'; $('picker').hidden = true; return }
+    if (!trips.some(t => t.id === sel)) {
+      const up = trips.filter(t => t.end >= todayS()).sort((a, b) => a.start < b.start ? -1 : 1);
+      sel = (up[0] || trips[0]).id;
+    }
+    renderPicker();
+    const t = trips.find(x => x.id === sel), cur = t.currency || 'USD';
+    $('title').textContent = t.name || t.destination;
+    const meta = $('meta'); meta.replaceChildren();
+    const nights = t.start && t.end ? dayDiff(t.start, t.end) : 0;
+    meta.append(el('span', null, [t.destination, t.start && `${dateFmt(t.start, { weekday: 'short', month: 'short', day: 'numeric' })} – ${dateFmt(t.end, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}`, `${nights} night${nights === 1 ? '' : 's'}`, `${t.travelers || 1} traveler${(t.travelers || 1) == 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
+    const until = t.start ? dayDiff(todayS(), t.start) : null;
+    if (until != null) {
+      const tx = until > 1 ? `in ${until} days` : until === 1 ? 'tomorrow' : until === 0 ? 'today' : (todayS() <= t.end ? 'on the trip' : (t.status === 'done' ? 'done' : 'past'));
+      meta.append(el('span', 'badge' + (until >= 0 && until <= 7 ? ' soon' : ''), tx));
+    }
+
+    // stats
+    const b = budgetOf(t), td = todos(t);
+    const packing = t.packing || [], packed = packing.filter(p => p.packed).length;
+    const bookables = [...(t.stays || []), ...(t.transport || []), ...(t.days || []).flatMap(d => (d.items || []).filter(i => i.needsBooking))];
+    const bookedN = bookables.filter(x => x.booked).length;
+    const st = $('stats'); st.replaceChildren();
+    const stat = (k, v, s, bar, bad) => { const c = el('div', 'stat'); c.append(el('div', 'k', k), el('div', 'v', v)); if (bar) c.append(bar); if (s) c.append(el('div', 's' + (bad ? ' bad' : ''), s)); st.append(c) };
+    const mkBar = (paidPct, allPct, over) => { const r = el('div', 'bar' + (over ? ' over' : '')); const a = el('i', 'all'); a.style.width = Math.min(100, allPct) + '%'; const p = el('i', 'paid'); p.style.width = Math.min(100, paidPct) + '%'; r.append(a, p); return r };
+    if (t.budget) {
+      const left = t.budget - b.total, over = left < 0;
+      stat('Cost vs budget', fmt(b.total, cur), over ? `${fmt(-left, cur)} over your ${fmt(t.budget, cur)}` : `${fmt(left, cur)} left of ${fmt(t.budget, cur)}`, mkBar(b.paid / t.budget * 100, b.total / t.budget * 100, over), over);
+    } else stat('Estimated cost', fmt(b.total, cur), `${fmt(b.total / (b.trav || 1), cur)} per person`);
+    stat('Paid or booked', fmt(b.paid, cur), `${fmt(b.total - b.paid, cur)} still estimated or unpaid`);
+    stat('Bookings', bookables.length ? `${bookedN} of ${bookables.length}` : '–', bookables.length ? (bookedN === bookables.length ? 'All booked' : `${bookables.length - bookedN} to book`) : 'Nothing that needs booking', bookables.length ? mkBar(bookedN / bookables.length * 100, 0) : null, bookables.length - bookedN > 0 && until != null && until <= 30 && until >= 0);
+    stat('Packed', packing.length ? `${packed} of ${packing.length}` : '–', packing.length ? (packed === packing.length ? 'All packed' : `${packing.length - packed} left`) : 'Ask Claude for a packing list', packing.length ? mkBar(packed / packing.length * 100, 0) : null);
+
+    // to do
+    const tl = $('todo-list'); tl.replaceChildren();
+    td.warn.forEach(w => tl.append(el('li', 'w', w)));
+    td.out.forEach(w => tl.append(el('li', null, w)));
+    $('todo').hidden = !(td.out.length + td.warn.length) || t.status === 'done';
+
+    // days
+    const dz = $('days'); dz.replaceChildren();
+    (t.days || []).forEach((d, di) => {
+      const c = el('article', 'day' + (d.date === todayS() ? ' today' : d.date < todayS() ? ' past' : ''));
+      const h = el('div', 'dh');
+      h.append(el('div', 'dn', d.date ? dateFmt(d.date, { weekday: 'long' }) : `Day ${di + 1}`), el('div', 'dd', d.date ? dateFmt(d.date, { month: 'short', day: 'numeric' }) + (d.base ? ' · ' + d.base : '') : (d.base || '')));
+      c.append(h);
+      if (d.title) c.append(el('div', 'dt', d.title));
+      const ul = el('ul', 'items');
+      const items = [...(d.items || [])].map((it, i) => ({ it, i })).sort((a, b) => (a.it.time || '99') < (b.it.time || '99') ? -1 : 1);
+      items.forEach(({ it, i }) => {
+        const li = el('li', 'it k-' + (it.kind || 'sight'));
+        li.append(el('span', 'tm', it.time || ''));
+        const w = el('div', 'w'); const u = safeUrl(it.url);
+        if (u) { const a = el('a', null, it.what); a.href = u; a.target = '_blank'; a.rel = 'noopener'; w.append(a) } else w.append(document.createTextNode(it.what || ''));
+        const sub = [it.where, it.cost ? fmt(+it.cost, cur) + ' pp' : '', it.note].filter(Boolean).join(' · ');
+        if (sub) w.append(el('small', null, sub));
+        li.append(w);
+        if (it.needsBooking || it.booked) {
+          const l = el('label', 'bk' + (it.booked ? ' done' : ' need')); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!it.booked; cb.disabled = !canWrite;
+          cb.onchange = () => { const days = structuredClone(t.days); days[di].items[i].booked = cb.checked; save({ days }, cb.checked ? `Booked: ${it.what}` : 'Marked not booked') };
+          l.append(cb, document.createTextNode(it.booked ? 'Booked' : 'Book')); li.append(l);
+        } else li.append(el('span'));
+        ul.append(li);
+      });
+      c.append((d.items || []).length ? ul : el('div', 'empty-day', di === 0 || di === (t.days.length - 1) ? 'Travel day' : 'Free day'));
+      dz.append(c);
+    });
+
+    // budget
+    const bp = $('budget'); bp.replaceChildren();
+    const cats = CATS.filter(c => b.rows[c].total).sort((x, y) => b.rows[y].total - b.rows[x].total);
+    const max = Math.max(1, ...cats.map(c => b.rows[c].total));
+    if (!cats.length) bp.append(el('p', 'muted', 'No costs yet.'));
+    cats.forEach(c => { const r = el('div', 'cat'); r.append(el('span', 'n', c), mkBar(b.rows[c].paid / max * 100, b.rows[c].total / max * 100), el('span', 'a', fmt(b.rows[c].total, cur))); bp.append(r) });
+    if (cats.length) { const lg = el('div', 'legend'); lg.append(el('span', null, 'Paid or booked'), el('span', 'est', 'Estimate')); bp.append(lg) }
+
+    // bookings
+    const bk = $('bookings'); bk.replaceChildren();
+    const row = (title, sub, cost, booked, url, onTick) => {
+      const li = el('li', 'row'); const w = el('div', 'w'); const u = safeUrl(url);
+      if (u) { const a = el('a', null, title); a.href = u; a.target = '_blank'; a.rel = 'noopener'; w.append(a) } else w.append(document.createTextNode(title));
+      if (sub) w.append(el('small', null, sub));
+      const l = el('label', 'bk' + (booked ? ' done' : ' need')); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!booked; cb.disabled = !canWrite; cb.onchange = () => onTick(cb.checked);
+      l.append(cb, document.createTextNode(booked ? 'Booked' : 'Book'));
+      li.append(w, el('span', 'a', cost ? fmt(+cost, cur) : '–'), l); bk.append(li);
+    };
+    (t.transport || []).forEach((x, i) => row(x.label || x.kind, [x.kind, x.date && dateFmt(x.date)].filter(Boolean).join(' · '), x.cost, x.booked, x.url, (v) => { const transport = structuredClone(t.transport); transport[i].booked = v; save({ transport }, v ? `Booked: ${x.label || x.kind}` : 'Marked not booked') }));
+    (t.stays || []).forEach((x, i) => row(x.name || 'Stay', [x.city, x.checkin && `${dateFmt(x.checkin)} → ${dateFmt(x.checkout)}`, x.checkin && x.checkout && `${dayDiff(x.checkin, x.checkout)} nights`].filter(Boolean).join(' · '), x.cost, x.booked, x.url, (v) => { const stays = structuredClone(t.stays); stays[i].booked = v; save({ stays }, v ? `Booked: ${x.name}` : 'Marked not booked') }));
+    if (!(t.transport || []).length && !(t.stays || []).length) bk.append(el('li', 'muted', 'No flights or stays added yet.'));
+
+    // fares
+    const ws = (t.watches || []).filter(w => w.status !== 'done');
+    $('fares-sec').hidden = !ws.length;
+    const fz = $('fares'); fz.replaceChildren();
+    ws.forEach(w => {
+      const f = el('div', 'fare'); const n = el('div', 'w'); const u = safeUrl(w.url);
+      if (u) { const a = el('a', null, w.label); a.href = u; a.target = '_blank'; a.rel = 'noopener'; n.append(a) } else n.append(document.createTextNode(w.label || 'Fare'));
+      n.append(el('small', null, [w.kind, w.store, w.target ? `target ${fmt(w.target, cur)}` : 'alerts on drops', w.lastChecked && `checked ${dateFmt(w.lastChecked)}`].filter(Boolean).join(' · ')));
+      const p = el('div', 'p', w.price != null ? fmt(+w.price, cur) : '–');
+      if (w.lowest != null) p.append(el('small', w.price != null && w.price <= w.lowest ? 'low' : null, w.price != null && w.price <= w.lowest ? 'lowest seen' : `low ${fmt(+w.lowest, cur)}`));
+      f.append(n, p);
+      const h = (w.history || []).map(x => +x.p).filter(x => !isNaN(x));
+      if (h.length > 1) {
+        const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 300 36'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Price history: ${h.map(x => fmt(x, cur)).join(', ')}`);
+        const lo = Math.min(...h), hi = Math.max(...h), sp = hi - lo || 1;
+        const pts = h.map((v, i) => `${(i / (h.length - 1) * 296 + 2).toFixed(1)},${(32 - (v - lo) / sp * 28).toFixed(1)}`).join(' ');
+        const pl = document.createElementNS(ns, 'polyline'); pl.setAttribute('points', pts); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', 'var(--accent)'); pl.setAttribute('stroke-width', '2'); pl.setAttribute('vector-effect', 'non-scaling-stroke'); pl.setAttribute('stroke-linejoin', 'round');
+        svg.append(pl); f.append(svg);
+      }
+      fz.append(f);
+    });
+
+    // packing
+    const pk = $('pack'); pk.replaceChildren();
+    const groups = [...ORDER, ...[...new Set(packing.map(p => p.group || 'Other'))].filter(g => !ORDER.includes(g))];
+    groups.forEach(g => {
+      const list = packing.map((p, i) => ({ p, i })).filter(x => (x.p.group || 'Other') === g);
+      if (!list.length) return;
+      const box = el('div', 'pg'); box.append(el('h3', null, g));
+      list.forEach(({ p, i }) => {
+        const l = el('label', 'pi' + (p.packed ? ' on' : '')); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!p.packed; cb.disabled = !canWrite;
+        cb.onchange = () => { const pkg = structuredClone(t.packing); pkg[i].packed = cb.checked; save({ packing: pkg }) };
+        l.append(cb, el('span', null, (p.qty > 1 ? `${p.qty} × ` : '') + p.item)); box.append(l);
+      });
+      pk.append(box);
+    });
+    if (!packing.length) pk.append(el('p', 'muted', 'No packing list yet. Ask Claude: “make my packing list”.'));
+    $('addp').hidden = !canWrite || !db;
+  }
+
+  $('addp').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('p-new').value.trim(); if (!v) return;
+    const t = trips.find(x => x.id === sel); if (!t) return;
+    const packing = [...structuredClone(t.packing || []), { item: v.slice(0, 80), group: 'Other', qty: 1, packed: false }];
+    $('p-new').value = ''; save({ packing }, `Added ${v}`);
+  });
+
+  render();
+  (async () => {
+    const api = window.claude && window.claude.use ? window.claude.use : null;
+    db = api ? await api('db').catch(() => null) : null;
+    if (!db) { status('Open this page in Claude to see your trips.'); canWrite = false; loaded = true; render(); return }
+    try { const user = await api('user'); const c = await user?.can?.('data.write'); if (c === false) canWrite = false } catch {}
+    const timer = setTimeout(() => { if (!loaded) status('Your trips can’t be reached yet. They will appear when the connection returns.') }, 10000);
+    db.collection('trips').onSnapshot((snap) => {
+      if (!snap.metadata?.fromCache) { loaded = true; clearTimeout(timer); status('') }
+      trips = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => typeof t.start === 'string' || Array.isArray(t.days));
+      render();
+    }, () => { clearTimeout(timer); status('Trips stopped updating. Reload the page to reconnect.') });
+  })();
+})();
+</script>

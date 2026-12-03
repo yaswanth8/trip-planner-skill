@@ -1,0 +1,210 @@
+{
+ "name": "Tokyo & Kyoto",
+ "destination": "Tokyo and Kyoto, Japan",
+ "start": "2026-12-24",
+ "end": "2027-01-02",
+ "travelers": 2,
+ "currency": "USD",
+ "budget": 6000,
+ "status": "planning",
+ "days": [
+  {
+   "date": "2026-12-24",
+   "title": "Arrive Tokyo",
+   "base": "Tokyo",
+   "items": [
+    {
+     "time": "18:00",
+     "dur": 90,
+     "what": "Ramen in Shinjuku",
+     "kind": "food"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "title": "",
+   "base": "Tokyo",
+   "items": [
+    {
+     "time": "10:00",
+     "dur": 120,
+     "what": "teamLab Planets",
+     "kind": "sight",
+     "cost": 34,
+     "booked": true
+    },
+    {
+     "time": "14:00",
+     "dur": 120,
+     "what": "Tsukiji Outer Market",
+     "kind": "food"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "title": "",
+   "base": "Tokyo",
+   "items": [
+    {
+     "time": "09:00",
+     "dur": 90,
+     "what": "Meiji Shrine",
+     "kind": "sight"
+    },
+    {
+     "time": "10:00",
+     "dur": 120,
+     "what": "Ghibli Museum",
+     "kind": "sight",
+     "cost": 10,
+     "needsBooking": true,
+     "booked": false
+    },
+    {
+     "time": "13:30",
+     "dur": 120,
+     "what": "Harajuku and Omotesando",
+     "kind": "walk"
+    },
+    {
+     "time": "16:00",
+     "dur": 90,
+     "what": "Shibuya Sky",
+     "kind": "sight",
+     "cost": 20
+    },
+    {
+     "time": "18:00",
+     "dur": 120,
+     "what": "Golden Gai bar crawl",
+     "kind": "night"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "title": "",
+   "base": "Tokyo",
+   "items": []
+  },
+  {
+   "date": "2026-12-28",
+   "title": "",
+   "base": "Tokyo",
+   "items": []
+  },
+  {
+   "date": "2026-12-29",
+   "title": "",
+   "base": "Kyoto",
+   "items": [
+    {
+     "time": "10:00",
+     "dur": 135,
+     "what": "Shinkansen to Kyoto",
+     "kind": "transit"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "",
+   "base": "Kyoto",
+   "items": [
+    {
+     "time": "07:30",
+     "dur": 180,
+     "what": "Fushimi Inari early",
+     "kind": "sight"
+    },
+    {
+     "time": "19:00",
+     "dur": 150,
+     "what": "Kaiseki dinner in Gion",
+     "kind": "food",
+     "cost": 180,
+     "needsBooking": true,
+     "booked": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-31",
+   "title": "",
+   "base": "Kyoto",
+   "items": []
+  },
+  {
+   "date": "2027-01-01",
+   "title": "",
+   "base": "Kyoto",
+   "items": []
+  },
+  {
+   "date": "2027-01-02",
+   "title": "Fly home",
+   "base": "Kyoto",
+   "items": []
+  }
+ ],
+ "stays": [
+  {
+   "name": "Hotel Gracery Shinjuku",
+   "city": "Tokyo",
+   "checkin": "2026-12-24",
+   "checkout": "2026-12-28",
+   "cost": 1040,
+   "booked": true
+  },
+  {
+   "name": "Ryokan in Higashiyama",
+   "city": "Kyoto",
+   "checkin": "2026-12-29",
+   "checkout": "2027-01-02",
+   "cost": 1640,
+   "booked": false
+  }
+ ],
+ "transport": [
+  {
+   "kind": "flight",
+   "label": "SFO ⇄ HND round trip",
+   "date": "2026-12-24",
+   "cost": 2380,
+   "booked": true
+  },
+  {
+   "kind": "train",
+   "label": "Shinkansen Tokyo → Kyoto",
+   "date": "2026-12-29",
+   "cost": 290,
+   "booked": false
+  }
+ ],
+ "costs": [
+  {
+   "category": "Food",
+   "item": "Meals, about $70 a day each",
+   "amount": 700,
+   "perPerson": true,
+   "status": "estimate"
+  },
+  {
+   "category": "Getting around",
+   "item": "Suica top-ups and taxis",
+   "amount": 150,
+   "status": "estimate"
+  },
+  {
+   "category": "Other",
+   "item": "Travel insurance",
+   "amount": 120,
+   "status": "paid"
+  }
+ ],
+ "packing": [],
+ "watches": [],
+ "notes": ""
+}
