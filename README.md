@@ -1,6 +1,6 @@
 # Trip planner: a Claude skill
 
-Version 1.0.0 · [Changelog](CHANGELOG.md)
+Version 1.1.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude where you're going and when. You get a day-by-day plan you can actually keep up with, an honest budget, a packing list for the weather and your bag, and flight and hotel prices watched until you book, all on a private **Trips** dashboard.
 
@@ -33,6 +33,9 @@ Check: no place to stay on the night of Dec 28.
 - **An honest budget.** Flights, rooms, food, getting around and activities, with what's paid or booked kept apart from estimates, per person and per day. Over budget, it offers concrete swaps with what each saves.
 - **A packing list that fits the bag.** Sized to the nights, the forecast, your activities and whether you have a washer; carry-on rules included. Tick items off on the dashboard.
 - **Fare and rate watching.** Flights and hotels with alerts on real drops or your target price. If the [Price Watch](https://github.com/yaswanth8/price-watch-skill) skill is installed, it does the watching. It never books or pays without your yes.
+- **Split costs and settle up.** Log who paid what (even or uneven splits) and get the fewest payments to square up at the end.
+- **Passport and visa check.** Warns when a passport expires within 6 months of your return, or any document before the trip ends.
+- **Itinerary in your calendar.** A `.ics` file with timed plans, stays, flights and trains.
 - **A private dashboard.** On plans with artifacts, every trip lands on one **Trips** page: countdown, cost against budget, what's left to book, the days, your bookings, fare history and the packing checklist. Nobody else can see it unless you share it.
 - **Reminders, if you want them.** Where Claude can schedule tasks: a daily fare check, and a pre-trip check 3 days before you leave.
 

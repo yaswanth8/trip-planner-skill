@@ -10,6 +10,13 @@ Usage:
   trip.py summary trip.json [--today YYYY-MM-DD]   -> short markdown overview: dates, budget, to-dos
   trip.py price   trip.json --label "SFO-LIS" --price 642 [--url URL] [--store NAME] [--now ISO]
       -> records a new fare/rate reading on that watch and prints {"event", "message", "doc"}
+  trip.py settle  trip.json [--json]               -> group expenses: who paid, each share, who pays whom
+  trip.py ics     trip.json --out trip.ics         -> itinerary as calendar events (timed items, stays, transport)
+
+Group expenses: t["people"] = ["Ana", "Ben", "Cy"]; t["expenses"] = [{"what": "Dinner", "amount": 90,
+  "paidBy": "Ana", "split": ["Ana", "Ben"]}] (no split = everyone; "shares": {"Ana": 2, "Ben": 1} for uneven).
+Documents: t["documents"] = [{"who": "Ana", "type": "passport", "expires": "2027-06-01"}, {"type": "visa", ...}];
+  check warns when a passport expires within 6 months of the return date, or any document before it.
 
 Conventions (the same ones SKILL.md describes):
   - day item "cost" is per person; it is multiplied by travelers.
@@ -210,6 +217,16 @@ def check(t, today):
     for x in t.get("transport", []):
         if not x.get("booked"):
             todo.append(f"Book {x.get('label') or x.get('kind', 'transport')} ({x.get('date', '?')}).")
+    for doc in t.get("documents") or []:
+        exp = d(doc.get("expires")) if doc.get("expires") else None
+        if not exp:
+            continue
+        who = f"{doc.get('who')}'s " if doc.get("who") else ""
+        kind = doc.get("type") or "document"
+        if exp <= e:
+            w.append(f"{who}{kind} expires {exp.isoformat()}, before the trip ends: renew it first.")
+        elif kind == "passport" and t.get("international", True) and exp < e + timedelta(days=183):
+            w.append(f"{who}passport expires {exp.isoformat()}, within 6 months of the return; many countries refuse entry. Check the destination's rule and renew if needed.")
     b = budget(t)
     if b["budget"] and b["left"] is not None and b["left"] < 0:
         w.append(f"Over budget by {money(-b['left'], b['currency'])}.")
@@ -240,6 +257,108 @@ def summary(t, today):
     if c["warnings"]:
         out += ["", "**Check:** " + " ".join(c["warnings"])]
     return "\n".join(out)
+
+
+# ---------- group expenses ----------
+
+def settle(t):
+    people = list(t.get("people") or [])
+    for x in t.get("expenses") or []:
+        for n in [x.get("paidBy")] + list(x.get("split") or []) + list((x.get("shares") or {}).keys()):
+            if n and n not in people:
+                people.append(n)
+    paid = {p: 0.0 for p in people}
+    owes = {p: 0.0 for p in people}
+    skipped = []
+    for x in t.get("expenses") or []:
+        try:
+            amt = float(x.get("amount"))
+        except (TypeError, ValueError):
+            skipped.append(x.get("what"))
+            continue
+        payer = x.get("paidBy")
+        if payer not in paid:
+            skipped.append(x.get("what"))
+            continue
+        weights = {k: float(v) for k, v in (x.get("shares") or {}).items() if float(v) > 0} or \
+            {p: 1.0 for p in (x.get("split") or people)}
+        tot = sum(weights.values())
+        paid[payer] += amt
+        for p, wgt in weights.items():
+            owes[p] += amt * wgt / tot
+    bal = {p: round(paid[p] - owes[p], 2) for p in people}
+    cred = sorted([[p, v] for p, v in bal.items() if v > 0.004], key=lambda x: -x[1])
+    debt = sorted([[p, -v] for p, v in bal.items() if v < -0.004], key=lambda x: -x[1])
+    moves = []
+    i = j = 0
+    while i < len(debt) and j < len(cred):
+        m = round(min(debt[i][1], cred[j][1]), 2)
+        if m > 0:
+            moves.append({"from": debt[i][0], "to": cred[j][0], "amount": m})
+        debt[i][1] -= m
+        cred[j][1] -= m
+        if debt[i][1] < 0.005:
+            i += 1
+        if cred[j][1] < 0.005:
+            j += 1
+    return {"currency": t.get("currency", "USD"), "total": round(sum(paid.values()), 2),
+            "people": [{"name": p, "paid": round(paid[p], 2), "share": round(owes[p], 2), "balance": bal[p]} for p in people],
+            "transfers": moves, "skipped": skipped}
+
+
+def settle_md(r):
+    cur = r["currency"]
+    if not r["people"]:
+        return "No group expenses yet."
+    out = [f"Group spend {money(r['total'], cur)}.", "", "| Person | Paid | Share | Balance |", "|---|---:|---:|---:|"]
+    out += [f"| {p['name']} | {money(p['paid'], cur)} | {money(p['share'], cur)} | {'+' if p['balance'] > 0 else ''}{money(p['balance'], cur)} |" for p in r["people"]]
+    out += ["", "To settle: " + ("; ".join(f"{m['from']} pays {m['to']} {money(m['amount'], cur)}" for m in r["transfers"]) or "everyone is even") + "."]
+    return "\n".join(out)
+
+
+# ---------- calendar ----------
+
+def ics(t):
+    esc = lambda x: re.sub(r"([,;\\])", r"\\\1", str(x or "")).replace("\n", "\\n")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    slug = re.sub(r"[^a-z0-9]+", "-", (t.get("name") or "trip").lower()).strip("-")
+    L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//trip-planner//EN", "CALSCALE:GREGORIAN"]
+    n = 0
+
+    def ev(start, end, title, desc="", where="", allday=False):
+        nonlocal n
+        n += 1
+        L.extend(["BEGIN:VEVENT", f"UID:{slug}-{n}@trip-planner", f"DTSTAMP:{stamp}",
+                  f"DTSTART;VALUE=DATE:{start}" if allday else f"DTSTART:{start}",
+                  f"DTEND;VALUE=DATE:{end}" if allday else f"DTEND:{end}", f"SUMMARY:{esc(title)}"]
+                 + ([f"DESCRIPTION:{esc(desc)}"] if desc else []) + ([f"LOCATION:{esc(where)}"] if where else []) + ["END:VEVENT"])
+
+    for day in t.get("days", []):
+        ds = day.get("date", "").replace("-", "")
+        for x in day.get("items", []):
+            m = minutes(x.get("time"))
+            if m is None or not ds:
+                continue
+            dur = int(x.get("dur") or 60)
+            st = datetime.strptime(ds, "%Y%m%d") + timedelta(minutes=m)
+            en = st + timedelta(minutes=dur)
+            note = " · ".join(v for v in [x.get("note"), "booked" if x.get("booked") else ("book ahead" if x.get("needsBooking") else "")] if v)
+            ev(st.strftime("%Y%m%dT%H%M00"), en.strftime("%Y%m%dT%H%M00"), x.get("what", "Plan"), note, x.get("where") or day.get("base", ""))
+    for stay in t.get("stays", []):
+        if stay.get("checkin") and stay.get("checkout"):
+            ev(stay["checkin"].replace("-", ""), stay["checkout"].replace("-", ""), f"Stay: {stay.get('name', '')}",
+               "booked" if stay.get("booked") else "not booked yet", stay.get("address", ""), allday=True)
+    for x in t.get("transport", []):
+        dt_ = str(x.get("date", ""))
+        if len(dt_) >= 16:
+            st = datetime.strptime(dt_[:16], "%Y-%m-%dT%H:%M")
+            ev(st.strftime("%Y%m%dT%H%M00"), (st + timedelta(minutes=int(x.get("dur") or 120))).strftime("%Y%m%dT%H%M00"),
+               x.get("label") or x.get("kind", "Transport"), x.get("ref", ""))
+        elif len(dt_) == 10:
+            nxt = (d(dt_) + timedelta(days=1)).isoformat().replace("-", "")
+            ev(dt_.replace("-", ""), nxt, x.get("label") or x.get("kind", "Transport"), x.get("ref", ""), allday=True)
+    L.append("END:VCALENDAR")
+    return "\r\n".join(L) + "\r\n"
 
 
 # ---------- price ----------
@@ -290,7 +409,7 @@ def main():
     n.add_argument("--currency", default="USD")
     n.add_argument("--budget", type=float)
     n.add_argument("--base")
-    for name in ("check", "budget", "summary", "price"):
+    for name in ("check", "budget", "summary", "price", "settle", "ics"):
         p = sub.add_parser(name)
         p.add_argument("trip")
         p.add_argument("--today")
@@ -301,6 +420,8 @@ def main():
             p.add_argument("--url")
             p.add_argument("--store")
             p.add_argument("--now")
+        if name == "ics":
+            p.add_argument("--out", default="trip.ics")
     a = ap.parse_args()
     if a.cmd == "new":
         return cmd_new(a)
@@ -313,6 +434,13 @@ def main():
         print(json.dumps(b, indent=1) if a.json else budget_md(b))
     elif a.cmd == "summary":
         print(summary(t, today))
+    elif a.cmd == "settle":
+        r = settle(t)
+        print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else settle_md(r))
+    elif a.cmd == "ics":
+        with open(a.out, "w", encoding="utf-8", newline="") as f:
+            f.write(ics(t))
+        print(json.dumps({"wrote": a.out}))
     elif a.cmd == "price":
         now = a.now or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         print(json.dumps(price(t, a.label, a.price, a.url, a.store, now), indent=1, ensure_ascii=False))

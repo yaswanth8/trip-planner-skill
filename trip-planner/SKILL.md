@@ -1,34 +1,32 @@
 ---
 name: trip-planner
-description: Plans trips end to end: a realistic day-by-day itinerary, a budget with what is booked and what is still an estimate, a packing list sized to the weather, nights and bag, and flight and hotel price watching (through the price-watch skill when installed), all kept on a private Trips dashboard. Use whenever the user is planning a trip, vacation, holiday, weekend away or honeymoon, asks for an itinerary or "what to do in <place> for N days", wants to know what a trip will cost or whether it fits a budget, needs a packing list, wants flight or hotel prices or fare alerts for a trip, or asks what's left to book or pack, even if they never say "trip planner". Not for business expense reports or booking on the user's behalf without their live yes.
+description: Plans trips end to end: a realistic day-by-day itinerary, a budget with what is booked and what is still an estimate, a packing list sized to the weather, nights and bag, flight and hotel price watching (through the price-watch skill when installed), a passport and visa validity check, group expense splitting with settle-up, and the itinerary as calendar events, all kept on a private Trips dashboard. Use whenever the user is planning a trip, vacation, holiday, weekend away or honeymoon, asks for an itinerary or "what to do in <place> for N days", wants to know what a trip will cost or whether it fits a budget, needs a packing list, wants flight or hotel prices or fare alerts for a trip, asks what's left to book or pack, wants to split costs with friends or settle up after a trip, or wants the plan in their calendar, even if they never say "trip planner". Not for business expense reports or booking on the user's behalf without their live yes.
 ---
 
 # Trip Planner
 
-Version: 1.0.0 · Source and updates: https://github.com/yaswanth8/trip-planner-skill
+Version: 1.1.0 · Source and updates: https://github.com/yaswanth8/trip-planner-skill
 
-Turn "we're thinking about Lisbon in April" into a trip that works on the ground: a day-by-day plan at a pace people can actually keep, an honest budget, a packing list, and fares watched until they're booked. Works on any Claude plan that has skills. The dashboard, scripts, web search and scheduled checks are used when the session has them.
+Turn "we're thinking about Lisbon in April" into a trip that works on the ground: a day-by-day plan at a pace people can keep, an honest budget, a packing list, fares watched until booked, and a fair split of group costs.
 
-What matters most:
+Rules:
 - **Real places, real constraints.** Every place you name must exist and be open when you send them there. Closed Mondays, sold-out timed tickets and a 90-minute cross-town hop are what ruin trips, so check them (`references/itinerary.md`). If you aren't sure about a place, leave it out.
 - **Honest numbers.** A price you saw today, an estimate and a paid booking are three different things; label which is which. Never invent a fare or a hotel rate.
 - **Ask little.** Destination and dates (or a length) are the only must-haves. Everything else has a default; say which defaults you used in one line.
 - **Never book or pay** without the user's live yes after they've seen exactly what will be bought (`references/prices.md`).
 
-**Update check** (once per conversation; reads a few bytes): with code, run `python3 scripts/check_update.py`; without code, fetch `https://raw.githubusercontent.com/yaswanth8/trip-planner-skill/main/trip-planner/VERSION`. If it is higher than the Version line above, end your reply with one line: "A newer Trip Planner (vX.Y.Z) is out: download https://github.com/yaswanth8/trip-planner-skill/raw/main/dist/trip-planner.zip and re-upload it in Customize → Skills." If the check fails, say nothing about it.
+**Update check** (once per conversation): run `python3 scripts/check_update.py`, or without code fetch `https://raw.githubusercontent.com/yaswanth8/trip-planner-skill/main/trip-planner/VERSION`. If newer than the Version line, end your reply with: "A newer Trip Planner (vX.Y.Z) is out: download https://github.com/yaswanth8/trip-planner-skill/raw/main/dist/trip-planner.zip and re-upload it in Customize → Skills." Say nothing if the check fails.
 
-## Quick start
+## 1. Pick the job (don't ask)
 
-`/trip-planner <anything>`: "4 days in Lisbon in April for two, about $2,500", "packing list for Iceland in October", "how's my Tokyo budget?". Decide the job (section 1), do it, reply compactly.
-
-## 1. What do they want?
-
-Decide without asking. One message can hold several jobs; do them in this order:
+Several jobs in one message: do them in this order.
 - **Plan** (default for a new trip): section 2, then 3, a budget line (section 4), save (section 7).
 - **Budget**: "what will it cost", "can we do it for $X", "how's my budget". Section 4.
 - **Pack**: "packing list", "what should I bring". Section 5.
 - **Prices**: flights, hotels, "tell me when it drops". Section 6.
 - **Check / update**: "what's left to book", "move the museum to Tuesday", "we booked the hotel for $640", or a scheduled run. Section 8.
+- **Split costs / settle up**: "Ana paid dinner $90", "who owes what?". Section 9.
+- **Calendar**: "put the itinerary in my calendar". Section 9.
 
 ## 2. Ask only if you must
 
@@ -118,6 +116,13 @@ Read the trip (ArtifactData `get` on `trips/<slug>`, or what they pasted). With 
 
 Scheduled fare checks and a pre-trip reminder: `references/scheduling.md`. Offer once, only for trips more than a week out.
 
+**Passports and visas**: for an international trip, ask once (with the first plan or the "what's left" check) when each traveler's passport expires, and record it in `documents[]` (`{"who", "type": "passport" | "visa" | "eta", "expires"}`; never the number). `check` warns when a passport expires within 6 months of the return (many countries refuse entry) or any document expires before the trip ends. Name the destination's entry requirement only from an official source you checked; otherwise say "check the official entry rules".
+
+## 9. Group costs and calendar
+
+- **Group expenses**: travelers go in `people[]`; each shared cost in `expenses[]` as `{"what", "amount", "paidBy", "split": [names]}` (no split = everyone; `"shares": {"Ana": 2, "Ben": 1}` for uneven). `python3 scripts/trip.py settle trip.json` gives each person's paid, share and balance, and the fewest transfers to settle ("Ben pays Cy $115"). Keep these separate from the budget, which is the plan. Offer a short settle-up message they can send; never send money or requests for them.
+- **Calendar**: `python3 scripts/trip.py ics trip.json --out trip.ics` makes timed events for scheduled items (with place and "book ahead" notes), all-day events for stays, and events for flights and trains. Share the file; re-export after changes.
+
 ## Files
 
 | File | When |
@@ -126,7 +131,7 @@ Scheduled fare checks and a pre-trip reminder: `references/scheduling.md`. Offer
 | `references/budget.md` | estimating costs, fitting a budget |
 | `references/prices.md` | flights, hotels, fare alerts, booking |
 | `references/scheduling.md` | daily fare checks, pre-trip reminder |
-| `scripts/trip.py` | new trip, check, budget, summary, price readings |
+| `scripts/trip.py` | new trip, check (incl. passports), budget, summary, price readings, settle, calendar |
 | `scripts/packing.py` | the packing list |
 | `scripts/check_update.py` | the once-per-chat update check |
 | `assets/trips.html` | first dashboard publish |

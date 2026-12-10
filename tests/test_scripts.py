@@ -90,6 +90,52 @@ class Price(unittest.TestCase):
         self.assertEqual((w["lowest"], len(w["history"])), (1990, 5))
 
 
+
+class NewInV11(unittest.TestCase):
+    def trip(self):
+        with open(os.path.join(F, "tokyo-trip.json")) as f:
+            return json.load(f)
+
+    def test_settle_up(self):
+        t = self.trip()
+        t["people"] = ["Ana", "Ben", "Cy"]
+        t["expenses"] = [{"what": "Dinner", "amount": 90, "paidBy": "Ana"},
+                         {"what": "Taxi", "amount": 30, "paidBy": "Ben", "split": ["Ben", "Cy"]},
+                         {"what": "Hotel", "amount": 300, "paidBy": "Cy", "shares": {"Ana": 1, "Ben": 1, "Cy": 1}}]
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.json")
+            dump(t, p)
+            r = json.loads(run("trip.py", "settle", p, "--json"))
+            md = run("trip.py", "settle", p)
+        bal = {x["name"]: x["balance"] for x in r["people"]}
+        self.assertEqual(bal, {"Ana": -40.0, "Ben": -115.0, "Cy": 155.0})
+        self.assertEqual(sorted((m["from"], m["to"], m["amount"]) for m in r["transfers"]), [("Ana", "Cy", 40.0), ("Ben", "Cy", 115.0)])
+        self.assertIn("To settle:", md)
+
+    def test_passport_six_months(self):
+        t = self.trip()
+        t["documents"] = [{"who": "Ana", "type": "passport", "expires": "2027-05-01"},
+                          {"who": "Ben", "type": "passport", "expires": "2030-01-01"},
+                          {"type": "visa", "expires": "2026-12-30"}]
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.json")
+            dump(t, p)
+            w = json.loads(run("trip.py", "check", p, "--today", "2026-12-01"))["warnings"]
+        self.assertTrue(any("Ana's passport" in x and "6 months" in x for x in w))
+        self.assertFalse(any("Ben's" in x for x in w))
+        self.assertTrue(any("visa expires 2026-12-30" in x for x in w))
+
+    def test_ics(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "t.ics")
+            run("trip.py", "ics", os.path.join(F, "tokyo-trip.json"), "--out", out)
+            with open(out) as f:
+                text = f.read()
+        self.assertIn("SUMMARY:teamLab Planets", text)
+        self.assertIn("SUMMARY:SFO ⇄ HND round trip", text)
+        self.assertIn("SUMMARY:Stay: ", text)
+        self.assertEqual(text.count("BEGIN:VEVENT"), text.count("END:VEVENT"))
+
 class Packing(unittest.TestCase):
     def items(self, *args):
         return json.loads(run("packing.py", "--json", *args))

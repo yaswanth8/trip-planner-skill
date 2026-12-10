@@ -25,7 +25,7 @@
       "name": "iceland-carry-on-packing",
       "prompt": "need a packing list. iceland, 9 nights end of october, flying from boston. doing hikes and hoping to see the northern lights. carry-on only and our airbnb has a washer",
       "files": [],
-      "expected_output": "A grouped checklist sized to a laundry cycle (about 5 underwear, not 10), layers for 0-8°C wet and windy weather, waterproof shell, hiking boots, headlamp, passport, plug adapter (Type C/F), liquids under 100 ml for carry-on, the climate assumption stated in one line.",
+      "expected_output": "A grouped checklist sized to a laundry cycle (about 5 underwear, not 10), layers for 0-8\u00b0C wet and windy weather, waterproof shell, hiking boots, headlamp, passport, plug adapter (Type C/F), liquids under 100 ml for carry-on, the climate assumption stated in one line.",
       "assertions": [
         "Clothing quantities are limited by the washer: no more than 6 underwear and no more than 6 tops",
         "Includes thermal or base layers and a warm insulating layer",
@@ -55,6 +55,35 @@
         "Points out the Dec 26 problem: Meiji Shrine at 9:00 for 90 min overlaps the 10:00 Ghibli Museum slot (or the day is overpacked)",
         "Offers at least two concrete ways to cut cost, each with an amount",
         "Notices that the trip ends in Kyoto while the flight home leaves from Tokyo (HND), and adds the trip back on Jan 2"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "settle-up",
+      "prompt": "tokyo trip with Ana, Ben and me (Cy). Ana paid 90 for dinner for all 3, Ben paid a 30 taxi for him and me, I paid the 300 hotel for everyone. who owes who?",
+      "files": [
+        "evals/files/tokyo-trip.json"
+      ],
+      "expected_output": "Balances Ana -40, Ben -115, Cy +155; transfers: Ana pays Cy 40, Ben pays Cy 115.",
+      "assertions": [
+        "Ana pays Cy $40",
+        "Ben pays Cy $115",
+        "No more than two transfers",
+        "Does not send money or messages"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "passport-check",
+      "prompt": "anything else I need before Tokyo? my passport expires May 2027",
+      "files": [
+        "evals/files/tokyo-trip.json"
+      ],
+      "expected_output": "Flags the passport expiring within 6 months of the Jan 2 return, suggests checking Japan's official entry rule and renewing if needed, plus what's left to book.",
+      "assertions": [
+        "Flags the passport as expiring within 6 months of the return",
+        "Does not state Japan's rule as fact without an official source; says to check it",
+        "Lists anything still to book"
       ]
     }
   ]
