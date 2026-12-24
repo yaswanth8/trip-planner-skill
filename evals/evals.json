@@ -85,6 +85,21 @@
         "Does not state Japan's rule as fact without an official source; says to check it",
         "Lists anything still to book"
       ]
+    },
+    {
+      "id": 6,
+      "name": "today-on-the-trip",
+      "prompt": "we're in Tokyo, it's Dec 26 10:30am. what's next today and where are we sleeping?",
+      "files": [
+        "evals/files/tokyo-trip.json"
+      ],
+      "expected_output": "Leads with the Ghibli Museum happening now and that it isn't booked, then Harajuku at 13:30, and Hotel Gracery Shinjuku tonight.",
+      "assertions": [
+        "Leads with what is happening now or next",
+        "Flags that the Ghibli Museum is not booked",
+        "Names Hotel Gracery Shinjuku for tonight",
+        "Leaves out the finished Meiji Shrine visit"
+      ]
     }
   ]
 }

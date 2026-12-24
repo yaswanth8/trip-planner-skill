@@ -168,5 +168,38 @@ class Packing(unittest.TestCase):
         self.assertIn("Wedding outfit", by)
 
 
+
+class OnTheRoad(unittest.TestCase):
+    def test_today(self):
+        x = run("trip.py", "today", TOKYO, "--today", "2026-12-26", "--at", "10:30")
+        self.assertIn("Day 3 of 10", x)
+        self.assertNotIn("Meiji Shrine", x)
+        self.assertIn("**Now** 10:00 Ghibli Museum (not booked yet)", x)
+        self.assertIn("Tonight: Hotel Gracery Shinjuku", x)
+        x = run("trip.py", "today", TOKYO, "--today", "2026-12-28")
+        self.assertIn("no stay saved", x)
+        self.assertIn("Shinkansen Tokyo → Kyoto, NOT BOOKED", x)
+        self.assertIn("starts in 4 days", run("trip.py", "today", TOKYO, "--today", "2026-12-20"))
+
+    def test_settle_in_two_currencies(self):
+        t = {"currency": "USD", "people": ["Ana", "Ben"], "rates": {"jpy": 0.01}, "expenses": [
+            {"what": "Dinner", "amount": 10000, "currency": "JPY", "paidBy": "Ana"},
+            {"what": "Taxi", "amount": 20, "paidBy": "Ben"},
+            {"what": "Tea", "amount": 5, "currency": "EUR", "paidBy": "Ben"}]}
+        r = json.loads(run("trip.py", "settle", "-", "--json", stdin=json.dumps(t)))
+        self.assertEqual(r["transfers"], [{"from": "Ben", "to": "Ana", "amount": 40.0}])
+        self.assertEqual(r["skipped"], ["Tea (no EUR rate)"])
+        self.assertIn("Left out: Tea", run("trip.py", "settle", "-", stdin=json.dumps(t)))
+
+
+class Frontmatter(unittest.TestCase):
+    def test_description_can_be_uploaded(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "trip-planner", "SKILL.md"), encoding="utf-8") as f:
+            desc = next(l for l in f if l.startswith("description: "))[len("description: "):].strip()
+        self.assertLessEqual(len(desc), 1024)
+        self.assertNotIn(": ", desc)  # an unquoted colon breaks the YAML header
+        self.assertNotRegex(desc, "[<>]")
+
+
 if __name__ == "__main__":
     unittest.main()

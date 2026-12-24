@@ -11,10 +11,14 @@ Usage:
   trip.py price   trip.json --label "SFO-LIS" --price 642 [--url URL] [--store NAME] [--now ISO]
       -> records a new fare/rate reading on that watch and prints {"event", "message", "doc"}
   trip.py settle  trip.json [--json]               -> group expenses: who paid, each share, who pays whom
+  trip.py today   trip.json [--today YYYY-MM-DD] [--at HH:MM]
+      -> the day on one screen: what's next, rides, tonight's bed, what tomorrow needs
   trip.py ics     trip.json --out trip.ics         -> itinerary as calendar events (timed items, stays, transport)
 
 Group expenses: t["people"] = ["Ana", "Ben", "Cy"]; t["expenses"] = [{"what": "Dinner", "amount": 90,
   "paidBy": "Ana", "split": ["Ana", "Ben"]}] (no split = everyone; "shares": {"Ana": 2, "Ben": 1} for uneven).
+  Paid in another currency: "currency": "JPY" on the expense and t["rates"] = {"JPY": 0.0064}
+  (what 1 unit is worth in the trip currency). No rate = left out and reported, never guessed.
 Documents: t["documents"] = [{"who": "Ana", "type": "passport", "expires": "2027-06-01"}, {"type": "visa", ...}];
   check warns when a passport expires within 6 months of the return date, or any document before it.
 
@@ -270,12 +274,21 @@ def settle(t):
     paid = {p: 0.0 for p in people}
     owes = {p: 0.0 for p in people}
     skipped = []
+    home = str(t.get("currency") or "USD").upper()
+    rates = {str(k).upper(): v for k, v in (t.get("rates") or {}).items()}
     for x in t.get("expenses") or []:
         try:
             amt = float(x.get("amount"))
         except (TypeError, ValueError):
             skipped.append(x.get("what"))
             continue
+        cur = str(x.get("currency") or home).upper()
+        if cur != home:
+            try:
+                amt *= float(rates[cur])
+            except (KeyError, TypeError, ValueError):
+                skipped.append(f"{x.get('what')} (no {cur} rate)")
+                continue
         payer = x.get("paidBy")
         if payer not in paid:
             skipped.append(x.get("what"))
@@ -313,6 +326,53 @@ def settle_md(r):
     out = [f"Group spend {money(r['total'], cur)}.", "", "| Person | Paid | Share | Balance |", "|---|---:|---:|---:|"]
     out += [f"| {p['name']} | {money(p['paid'], cur)} | {money(p['share'], cur)} | {'+' if p['balance'] > 0 else ''}{money(p['balance'], cur)} |" for p in r["people"]]
     out += ["", "To settle: " + ("; ".join(f"{m['from']} pays {m['to']} {money(m['amount'], cur)}" for m in r["transfers"]) or "everyone is even") + "."]
+    if r["skipped"]:
+        out += ["", "Left out: " + ", ".join(str(s) for s in r["skipped"]) + "."]
+    return "\n".join(out)
+
+
+# ---------- today ----------
+
+def day_view(t, today, at=None):
+    s, e = d(t["start"]), d(t["end"])
+    if today < s:
+        return f"{t.get('name') or 'The trip'} starts in {(s - today).days} days, on {s:%a %b} {s.day}."
+    if today > e:
+        return f"{t.get('name') or 'The trip'} ended on {e:%b} {e.day}."
+    by = {str(x.get("date"))[:10]: x for x in t.get("days", [])}
+    iso, nxt = today.isoformat(), (today + timedelta(days=1)).isoformat()
+    day, now = by.get(iso, {}), minutes(at)
+    order = lambda x: (minutes(x.get("time")) is None, minutes(x.get("time")) or 0)
+    items = sorted(day.get("items", []), key=order)
+    out = [f"**Day {(today - s).days + 1} of {(e - s).days + 1}: {today:%a %b} {today.day}**"
+           + "".join(f", {v}" for v in (day.get("base"), day.get("title")) if v), ""]
+    upcoming = False
+    for x in items:
+        m = minutes(x.get("time"))
+        if now is not None and m is not None and m + int(x.get("dur") or 60) <= now:
+            continue
+        tag = ""
+        if now is not None and m is not None and not upcoming:
+            tag, upcoming = ("**Now** " if m <= now else "**Next** "), True
+        flags = [v for v in (x.get("where"), x.get("note"), x.get("ref"),
+                             "booked" if x.get("booked") else "not booked yet" if x.get("needsBooking") else "") if v]
+        out.append(f"- {tag}{x.get('time') or 'Any time'} {x.get('what', 'Plan')}" + (f" ({'; '.join(flags)})" if flags else ""))
+    rides = lambda date_: [x for x in t.get("transport", []) if str(x.get("date", ""))[:10] == date_]
+    ride = lambda x: " ".join(v for v in (str(x.get("date", ""))[11:16], x.get("label") or x.get("kind", "ride")) if v) \
+        + (f", ref {x['ref']}" if x.get("ref") else "") + ("" if x.get("booked") else ", NOT BOOKED")
+    out += [f"- Ride: {ride(x)}" for x in rides(iso)]
+    if len(out) == 2:
+        out.append("Nothing more planned today.")
+    if today < e:
+        bed = next((x for x in t.get("stays", []) if x.get("checkin") and x.get("checkout")
+                    and str(x["checkin"])[:10] <= iso < str(x["checkout"])[:10]), None)
+        out += ["", f"Tonight: {bed.get('name', 'stay')}" + "".join(f", {v}" for v in (bed.get("address"), bed.get("ref") and f"ref {bed['ref']}") if v)
+                + ("" if bed.get("booked") else " (NOT BOOKED)") if bed else "Tonight: no stay saved for this night."]
+        first = sorted(by.get(nxt, {}).get("items", []), key=order)[:1]
+        tom = [f"{x.get('time') or ''} {x.get('what', 'Plan')}".strip() for x in first] + [ride(x) for x in rides(nxt)]
+        tom += [f"still to book: {x.get('what')}" for x in by.get(nxt, {}).get("items", []) if x.get("needsBooking") and not x.get("booked")]
+        if tom:
+            out.append("Tomorrow: " + "; ".join(tom) + ".")
     return "\n".join(out)
 
 
@@ -409,7 +469,7 @@ def main():
     n.add_argument("--currency", default="USD")
     n.add_argument("--budget", type=float)
     n.add_argument("--base")
-    for name in ("check", "budget", "summary", "price", "settle", "ics"):
+    for name in ("check", "budget", "summary", "price", "settle", "ics", "today"):
         p = sub.add_parser(name)
         p.add_argument("trip")
         p.add_argument("--today")
@@ -420,6 +480,8 @@ def main():
             p.add_argument("--url")
             p.add_argument("--store")
             p.add_argument("--now")
+        if name == "today":
+            p.add_argument("--at")
         if name == "ics":
             p.add_argument("--out", default="trip.ics")
     a = ap.parse_args()
@@ -434,6 +496,8 @@ def main():
         print(json.dumps(b, indent=1) if a.json else budget_md(b))
     elif a.cmd == "summary":
         print(summary(t, today))
+    elif a.cmd == "today":
+        print(day_view(t, today, a.at))
     elif a.cmd == "settle":
         r = settle(t)
         print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else settle_md(r))

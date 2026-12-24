@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-24)
+- **Today view**: `trip.py today` shows what's next, rides, tonight's stay and what tomorrow needs, and flags anything not booked.
+- **Settle up across currencies**: expenses can carry their own currency, with `rates` on the trip. An expense with no rate is left out and named, never guessed.
+- **Fixed**: the skill description broke the YAML header rules (an unquoted colon and angle brackets), which could block an upload.
+- Shorter instructions; 2 new tests, 1 new eval.
+
 ## 1.1.0 (2026-12-10)
 - **Group expenses and settle-up**: `people[]` and `expenses[]` (even, named or weighted splits); `trip.py settle` gives balances and the fewest transfers.
 - **Passport and visa check**: `documents[]` on the trip; `check` warns when a passport expires within 6 months of the return or a document expires before the trip ends.
