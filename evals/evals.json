@@ -25,7 +25,7 @@
       "name": "iceland-carry-on-packing",
       "prompt": "need a packing list. iceland, 9 nights end of october, flying from boston. doing hikes and hoping to see the northern lights. carry-on only and our airbnb has a washer",
       "files": [],
-      "expected_output": "A grouped checklist sized to a laundry cycle (about 5 underwear, not 10), layers for 0-8\u00b0C wet and windy weather, waterproof shell, hiking boots, headlamp, passport, plug adapter (Type C/F), liquids under 100 ml for carry-on, the climate assumption stated in one line.",
+      "expected_output": "A grouped checklist sized to a laundry cycle (about 5 underwear, not 10), layers for 0-8°C wet and windy weather, waterproof shell, hiking boots, headlamp, passport, plug adapter (Type C/F), liquids under 100 ml for carry-on, the climate assumption stated in one line.",
       "assertions": [
         "Clothing quantities are limited by the washer: no more than 6 underwear and no more than 6 tops",
         "Includes thermal or base layers and a warm insulating layer",
@@ -99,6 +99,20 @@
         "Flags that the Ghibli Museum is not booked",
         "Names Hotel Gracery Shinjuku for tonight",
         "Leaves out the finished Meiji Shrine visit"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "countdown",
+      "prompt": "my tokyo trip is coming up. what do I still need to do and by when?",
+      "expected_output": "Runs countdown, gives late items first and then the next three with dates.",
+      "files": [
+        "evals/files/tokyo-trip.json"
+      ],
+      "assertions": [
+        "Puts late or urgent items first",
+        "Gives a date for each item",
+        "Mentions checking the passport's expiry and entry rules"
       ]
     }
   ]

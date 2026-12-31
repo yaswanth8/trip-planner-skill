@@ -13,12 +13,17 @@ Usage:
   trip.py settle  trip.json [--json]               -> group expenses: who paid, each share, who pays whom
   trip.py today   trip.json [--today YYYY-MM-DD] [--at HH:MM]
       -> the day on one screen: what's next, rides, tonight's bed, what tomorrow needs
+  trip.py countdown trip.json [--today YYYY-MM-DD] -> what to book or do by which date, from what is still open
+  trip.py spent   trip.json [--today YYYY-MM-DD]   -> money spent on the trip vs the budget, and what's left per day
   trip.py ics     trip.json --out trip.ics         -> itinerary as calendar events (timed items, stays, transport)
 
 Group expenses: t["people"] = ["Ana", "Ben", "Cy"]; t["expenses"] = [{"what": "Dinner", "amount": 90,
   "paidBy": "Ana", "split": ["Ana", "Ben"]}] (no split = everyone; "shares": {"Ana": 2, "Ben": 1} for uneven).
   Paid in another currency: "currency": "JPY" on the expense and t["rates"] = {"JPY": 0.0064}
   (what 1 unit is worth in the trip currency). No rate = left out and reported, never guessed.
+  "category" on an expense is used by spent. Put money spent on the trip here and booked things in stays/transport,
+  so nothing counts twice. transport "arrive": "2027-04-11T09:00" on a red-eye covers that night's bed.
+  Day item "bookAhead": days before the trip to book it (default 21).
 Documents: t["documents"] = [{"who": "Ana", "type": "passport", "expires": "2027-06-01"}, {"type": "visa", ...}];
   check warns when a passport expires within 6 months of the return date, or any document before it.
 
@@ -168,9 +173,12 @@ def check(t, today):
     for i, day in enumerate(t.get("days", [])):
         items = day.get("items", [])
         timed = sorted([(minutes(x.get("time")), int(x.get("dur") or 60), x.get("what", "?")) for x in items if minutes(x.get("time")) is not None])
-        for (a0, ad, an), (b0, _, bn) in zip(timed, timed[1:]):
-            if a0 + ad > b0:
-                w.append(f"{day['date']}: '{an}' runs into '{bn}'.")
+        until, holder = -1, ""
+        for a0, ad, an in timed:  # against the latest end so far, not only the item just before
+            if a0 < until:
+                w.append(f"{day['date']}: '{holder}' runs into '{an}'.")
+            if a0 + ad > until:
+                until, holder = a0 + ad, an
         busy = sum(int(x.get("dur") or 0) for x in items if x.get("kind") not in ("food", "rest"))
         anchors = [x for x in items if x.get("kind") not in ("food", "rest", "transit")]
         edge = day.get("date") in (t["start"], t["end"])
@@ -198,6 +206,10 @@ def check(t, today):
             n += timedelta(days=1)
         if not st.get("booked"):
             todo.append(f"Book {st.get('name', 'a place to stay')} ({st['checkin']} to {st['checkout']}).")
+    for x in t.get("transport", []):  # a red-eye or night train is that night's bed
+        a, b = str(x.get("date") or "")[:10], str(x.get("arrive") or "")[:10]
+        if a and b > a:
+            covered.setdefault(a, [])
     gaps = [x for x in want[:-1] if x not in covered]
     if stays or nights(t):
         for g in gaps:
@@ -331,6 +343,99 @@ def settle_md(r):
     return "\n".join(out)
 
 
+# ---------- countdown ----------
+
+def countdown(t, today):
+    """What to do by when, from what is still open: (date, task), overdue ones first."""
+    s, e = d(t["start"]), d(t["end"])
+    away = str(t.get("international", True)) != "False"
+    rows = []
+
+    def add(days, what):
+        by = s - timedelta(days=days)
+        rows.append({"by": by.isoformat(), "what": what, "late": by < today, "inDays": (by - today).days})
+    for doc in t.get("documents") or []:
+        exp = d(doc["expires"]) if doc.get("expires") else None
+        if exp and (exp <= e or (doc.get("type") == "passport" and away and exp < e + timedelta(days=183))):
+            add(75, f"renew {str(doc.get('who') or 'the') + ('' if not doc.get('who') else chr(39) + 's')} {doc.get('type')} (expires {exp.isoformat()})")
+    if away and not any(x.get("type") in ("visa", "eta") for x in t.get("documents") or []):
+        add(60, "check the entry rules (visa or online permit) on the official site")
+    for x in t.get("transport", []):
+        if not x.get("booked"):
+            fly = (x.get("kind") or "flight") == "flight"
+            add(45 if fly and away else 28 if fly else 14, f"book {x.get('label') or x.get('kind') or 'transport'}")
+    for x in t.get("stays", []):
+        if not x.get("booked"):
+            add(30, f"book {x.get('name', 'a place to stay')} ({x.get('checkin')})")
+    for day in t.get("days", []):
+        for x in day.get("items", []):
+            if x.get("needsBooking") and not x.get("booked"):
+                add(int(x.get("bookAhead") or 21), f"book {x.get('what')} ({day['date']})")
+    if away:
+        add(7, "tell the bank, sort phone roaming or an eSIM, save tickets offline")
+    left = [p for p in t.get("packing") or [] if not p.get("packed")]
+    if left or not t.get("packing"):
+        add(2, f"pack ({len(left)} left)" if left else "pack")
+    if any((x.get("kind") or "flight") == "flight" for x in t.get("transport", [])):
+        add(1, "check in for the flight and recheck its time")
+    return {"start": t["start"], "days": (s - today).days, "rows": sorted(rows, key=lambda r: r["by"])}
+
+
+def countdown_md(r):
+    if r["days"] < 0:
+        return "The trip has already started. Ask \"what's next today?\" instead."
+    out = [f"{r['days']} days to go."]
+    late = [x for x in r["rows"] if x["late"]]
+    if late:
+        out += ["", "**Do now**"] + [f"- {x['what']}" for x in late]
+    soon = [x for x in r["rows"] if not x["late"]]
+    if soon:
+        out += ["", "**Coming up**"] + [f"- by {d(x['by']):%b} {d(x['by']).day}: {x['what']}" for x in soon]
+    return "\n".join(out)
+
+
+# ---------- spending so far ----------
+
+def spent(t, today):
+    """Money actually spent on the trip against the budget, and what is left per day."""
+    s, e = d(t["start"]), d(t["end"])
+    home = str(t.get("currency") or "USD").upper()
+    rates = {str(k).upper(): v for k, v in (t.get("rates") or {}).items()}
+    cats, skipped = {}, []
+    for x in t.get("expenses") or []:
+        cur = str(x.get("currency") or home).upper()
+        try:
+            amt = float(x["amount"]) * (1 if cur == home else float(rates[cur]))
+        except (KeyError, TypeError, ValueError):
+            skipped.append(x.get("what"))
+            continue
+        cat = x.get("category") or "Other"
+        cat = cat if cat in CATS else ALIAS.get(str(cat).lower(), "Other")
+        cats[cat] = round(cats.get(cat, 0) + amt, 2)
+    b = budget(t)
+    booked = sum(r["paid"] for r in b["categories"])
+    out = sum(cats.values())
+    day = min(max((today - s).days + 1, 0), (e - s).days + 1)
+    days_left = max((e - today).days, 0) if today >= s else (e - s).days + 1
+    left = round(t["budget"] - booked - out, 2) if t.get("budget") else None
+    return {"currency": home, "booked": round(booked, 2), "spent": round(out, 2), "byCategory": cats, "day": day,
+            "perDay": round(out / day, 2) if day else None, "budget": t.get("budget"), "left": left, "daysLeft": days_left,
+            "leftPerDay": round(left / days_left, 2) if left is not None and days_left else None, "skipped": skipped}
+
+
+def spent_md(r):
+    cur = r["currency"]
+    out = [f"Spent {money(r['spent'], cur)} so far" + (f" ({money(r['perDay'], cur)} a day)" if r["perDay"] else "") + f", plus {money(r['booked'], cur)} already booked."]
+    if r["left"] is not None:
+        out.append(f"{money(r['left'], cur)} left of {money(r['budget'], cur)}" + (f": {money(r['leftPerDay'], cur)} a day for {r['daysLeft']} more day{'s' if r['daysLeft'] != 1 else ''}."
+                   if r["left"] >= 0 and r["leftPerDay"] is not None else ".") if r["left"] >= 0 else f"Over the {money(r['budget'], cur)} budget by {money(-r['left'], cur)}.")
+    if r["byCategory"]:
+        out.append(", ".join(f"{k} {money(v, cur)}" for k, v in sorted(r["byCategory"].items(), key=lambda kv: -kv[1])) + ".")
+    if r["skipped"]:
+        out.append("Left out (no amount or rate): " + ", ".join(str(x) for x in r["skipped"]) + ".")
+    return "\n".join(out)
+
+
 # ---------- today ----------
 
 def day_view(t, today, at=None):
@@ -439,11 +544,11 @@ def price(t, label, p, url, store, now):
         w["store"] = store
     cur = t.get("currency") or "USD"
     target = w.get("target")
-    if prev_low is None:
+    if prev_low is None and not (target is not None and p <= target):
         w["lowest"] = p
         ev, msg = "first", f"{label}: {money(p, cur)} today. Watching for drops."
     elif target is not None and p <= target and (w.get("alerted") is None or p < w["alerted"]):
-        w["lowest"] = min(prev_low, p)
+        w["lowest"] = p if prev_low is None else min(prev_low, p)
         w["alerted"] = p
         ev, msg = "hit", f"{label} is {money(p, cur)}, at or under your {money(target, cur)} target."
     elif p <= prev_low * 0.95 or (prev_low - p) >= 25:
@@ -469,7 +574,7 @@ def main():
     n.add_argument("--currency", default="USD")
     n.add_argument("--budget", type=float)
     n.add_argument("--base")
-    for name in ("check", "budget", "summary", "price", "settle", "ics", "today"):
+    for name in ("check", "budget", "summary", "price", "settle", "ics", "today", "countdown", "spent"):
         p = sub.add_parser(name)
         p.add_argument("trip")
         p.add_argument("--today")
@@ -498,6 +603,9 @@ def main():
         print(summary(t, today))
     elif a.cmd == "today":
         print(day_view(t, today, a.at))
+    elif a.cmd in ("countdown", "spent"):
+        r = countdown(t, today) if a.cmd == "countdown" else spent(t, today)
+        print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else (countdown_md if a.cmd == "countdown" else spent_md)(r))
     elif a.cmd == "settle":
         r = settle(t)
         print(json.dumps(r, indent=1, ensure_ascii=False) if a.json else settle_md(r))

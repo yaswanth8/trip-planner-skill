@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-31)
+- **Countdown**: `countdown` turns everything still open (bookings, passport, entry rules, packing) into dates, late ones first.
+- **Money left**: `spent` shows what you've spent so far and what is left per day.
+- **Fixed**: a plan that ran into a later one behind a short stop was missed; a red-eye asked for a hotel on the night you're in the air; a first fare already under your target was not reported.
+- Shorter instructions; 4 back-test cases in `tests/test_backtest.py`, 1 new eval.
+
 ## 1.2.0 (2026-12-24)
 - **Today view**: `trip.py today` shows what's next, rides, tonight's stay and what tomorrow needs, and flags anything not booked.
 - **Settle up across currencies**: expenses can carry their own currency, with `rates` on the trip. An expense with no rate is left out and named, never guessed.
