@@ -1,6 +1,6 @@
 # Trip planner: a Claude skill
 
-Version 1.2.0 · [Changelog](CHANGELOG.md)
+Version 1.3.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude where you're going and when. You get a day-by-day plan you can actually keep up with, an honest budget, a packing list for the weather and your bag, and flight and hotel prices watched until you book, all on a private **Trips** dashboard.
 
@@ -29,6 +29,8 @@ Still to do: book the Kyoto ryokan, the Shinkansen, the Ghibli Museum and the ka
 Check: no place to stay on the night of Dec 28.
 ```
 
+- **What to do when.** Everything left to book or sort out, with a date for each.
+- **Money left per day.** Log what you spend and see what the rest of the trip can cost.
 - **A "today" view on the road.** What's next, tonight's hotel, tomorrow's first thing, and anything not booked yet.
 - **Settle up in any currency.** Dinner in yen, taxi in dollars, one fair total.
 - **A plan that works on the ground.** Two or three things a day grouped by neighborhood, easy arrival and departure days, real queue times, and warnings for closed days and tickets that sell out.
